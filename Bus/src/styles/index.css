@@ -1,0 +1,52 @@
+@import './fonts.css';
+@import './tailwind.css';
+@import './theme.css';
+
+/* src/styles/index.css */
+
+/* --- PRO CUSTOM CURSOR --- */
+.custom-cursor {
+  width: 20px;
+  height: 20px;
+  border: 2px solid #facc15; /* Yellow-400 */
+  border-radius: 50%;
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  transition: transform 0.1s ease-out, background 0.2s ease;
+  display: none; /* Hidden by default, shown via JS in App.tsx */
+}
+
+@media (min-width: 1024px) {
+  .custom-cursor {
+    display: block;
+  }
+}
+
+.cursor-hover {
+  transform: scale(2.5);
+  background: rgba(250, 204, 21, 0.15);
+  border-color: #facc15;
+}
+
+/* --- LIGHT MODE REFINEMENTS --- */
+/* Ginagamit ang Slate-900 imbes na pure black para sa Pro look */
+.light {
+  --bg-main: #f8fafc;
+  --text-primary: #0f172a; 
+  --text-secondary: #475569;
+}
+
+body.light {
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased; /* Para mas smooth ang text */
+}
+
+/* Glassmorphism Effect */
+.glass-card {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+}

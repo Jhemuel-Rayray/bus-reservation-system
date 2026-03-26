@@ -1,0 +1,115 @@
+@media print {
+  /* 1. Global Print Settings */
+  :root {
+    color-scheme: light !important;
+  }
+
+  @page {
+    size: portrait;
+    margin: 1cm; /* Binigyan natin ng konting space sa gilid */
+  }
+
+  html, body {
+    background: white !important;
+    color: #0f172a !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  /* 2. Isolate the Ticket Section */
+  /* Siguraduhin na ang ID sa TicketPreview wrapper mo ay 'print-section-wrapper' */
+  body * {
+    visibility: hidden !important;
+  }
+
+  #print-section-wrapper, 
+  #print-section-wrapper * {
+    visibility: visible !important;
+  }
+
+  #print-section-wrapper {
+    display: flex !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    background-color: white !important;
+    justify-content: center !important;
+    padding-top: 20px;
+  }
+
+  /* 3. Force Light Theme Overrides (Para malinaw ang Full Name at Details) */
+  #print-section-wrapper {
+    background: white !important;
+    color: #0f172a !important;
+    border: none !important;
+  }
+
+  /* Tanggalin ang mga dark: classes background */
+  #print-section-wrapper [class*="dark:bg-"],
+  #print-section-wrapper .dark\:bg-slate-900,
+  #print-section-wrapper .dark\:bg-slate-950 {
+    background-color: #f8fafc !important; /* Light gray background for contrast */
+    color: #0f172a !important;
+  }
+
+  /* Siguraduhin na ang Full Name at Text ay Itim */
+  #print-section-wrapper span, 
+  #print-section-wrapper p, 
+  #print-section-wrapper h2 {
+    color: #0f172a !important;
+  }
+
+  /* 4. Branding & Stamp Colors (Crucial for the "PAID/UNPAID" badge) */
+  .bg-indigo-600, .bg-green-600, .bg-emerald-600 { 
+    background-color: #4f46e5 !important; 
+    color: white !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  /* Red Border for PENDING/UNPAID Stamp */
+  .border-red-500 {
+    border-color: #ef4444 !important;
+    color: #ef4444 !important;
+  }
+
+  /* Green Border for PAID Stamp */
+  .border-emerald-500 {
+    border-color: #10b981 !important;
+    color: #10b981 !important;
+  }
+
+  /* 5. Clean up Layout */
+  /* Alisin ang mga anino at animations na pwedeng mag-cause ng blur sa print */
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  /* 6. Hide UI Elements (Buttons and Navigation) */
+  button, 
+  .no-print,
+  [class*="no-print"],
+  .bg-slate-50\/50, /* Itatago ang button container area */
+  nav,
+  .chevron-left,
+  .chevron-right {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    width: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Siguraduhin na ang QR Code ay malinaw */
+  canvas, img {
+    display: block !important;
+    max-width: 100% !important;
+  }
+}
