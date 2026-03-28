@@ -28,7 +28,7 @@ export function Legend() {
       <div className="flex items-center gap-4 px-5 py-3 rounded-2xl border border-slate-200/50 dark:border-white/10 backdrop-blur-xl bg-white/70 dark:bg-slate-900/80 shadow-2xl">
         <div className="flex items-center gap-1.5 border-r border-slate-200 dark:border-slate-700 pr-4">
            <div className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-ping" />
-           <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">Guide</span>
+           <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">Legend</span>
         </div>
         
         <div className="flex items-center gap-5">

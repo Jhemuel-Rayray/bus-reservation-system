@@ -17,14 +17,31 @@ export function Auth({ onLoginSuccess }: AuthProps) {
     fullName: ''
   });
 
+  // --- HCI VALIDATION LOGIC ---
+  const validateForm = () => {
+    if (isRegister) {
+      if (!formData.fullName.trim()) return "Full Name is required";
+      if (!formData.email.includes('@')) return "Please enter a valid Email Address";
+    }
+    if (!formData.username.trim()) return "Username is required";
+    if (formData.password.length < 6) return "Password must be at least 6 characters";
+    return null;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // 1. Client-Side Validation (Error Prevention)
+    const validationError = validateForm();
+    if (validationError) {
+      setErrorMsg(validationError);
+      return;
+    }
+
     setLoading(true);
     setErrorMsg(null);
     
     const endpoint = isRegister ? '/api/register' : '/api/login';
-    
-    // I-filter ang payload: Isama lang ang fullName at email kung nasa Register mode
     const payload = isRegister 
       ? formData 
       : { username: formData.username, password: formData.password };
@@ -42,15 +59,15 @@ export function Auth({ onLoginSuccess }: AuthProps) {
         if (isRegister) {
           alert("✨ Account Created! You can now login.");
           setIsRegister(false);
-          setFormData({ username: formData.username, email: '', password: '', fullName: '' });
+          setFormData({ username: '', email: '', password: '', fullName: '' });
         } else {
           onLoginSuccess(data.user);
         }
       } else {
-        setErrorMsg(data.message || "Authentication failed");
+        setErrorMsg(data.message || "Invalid Credentials");
       }
     } catch (err) {
-      setErrorMsg("Cannot connect to server. Is Port 5000 running?");
+      setErrorMsg("Server Unreachable (Port 5000)");
     } finally {
       setLoading(false);
     }
@@ -76,65 +93,78 @@ export function Auth({ onLoginSuccess }: AuthProps) {
           </p>
         </div>
 
-        {/* Error Alert Display */}
+        {/* Improved Error Alert Display */}
         {errorMsg && (
-          <div className="mb-6 p-4 bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-500/20 rounded-2xl flex items-center gap-3 text-red-600 dark:text-red-400 animate-shake">
+          <div className="mb-6 p-4 bg-red-50 dark:bg-red-500/10 border-l-4 border-red-500 rounded-r-2xl flex items-center gap-3 text-red-600 dark:text-red-400 animate-shake">
             <AlertCircle size={18} />
             <span className="text-xs font-bold uppercase tracking-tight">{errorMsg}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
+          
+          {/* FULL NAME FIELD */}
           {isRegister && (
+            <div className="space-y-1">
+              <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">Full Name</label>
+              <div className="group relative">
+                <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-yellow-500 transition-colors" size={18} />
+                <input 
+                  type="text" 
+                  placeholder="ex. Juan Dela Cruz" 
+                  className="w-full pl-12 pr-4 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 focus:ring-2 focus:ring-yellow-400 outline-none transition-all text-sm font-bold text-slate-900 dark:text-white"
+                  value={formData.fullName}
+                  onChange={e => setFormData({...formData, fullName: e.target.value})}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* USERNAME FIELD */}
+          <div className="space-y-1">
+            <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">Username</label>
             <div className="group relative">
               <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-yellow-500 transition-colors" size={18} />
               <input 
                 type="text" 
-                placeholder="Full Name" 
-                required
+                placeholder="username" 
                 className="w-full pl-12 pr-4 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 focus:ring-2 focus:ring-yellow-400 outline-none transition-all text-sm font-bold text-slate-900 dark:text-white"
-                value={formData.fullName}
-                onChange={e => setFormData({...formData, fullName: e.target.value})}
+                value={formData.username}
+                onChange={e => setFormData({...formData, username: e.target.value})}
               />
             </div>
-          )}
-
-          <div className="group relative">
-            <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-yellow-500 transition-colors" size={18} />
-            <input 
-              type="text" 
-              placeholder="Username" 
-              required
-              className="w-full pl-12 pr-4 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 focus:ring-2 focus:ring-yellow-400 outline-none transition-all text-sm font-bold text-slate-900 dark:text-white"
-              value={formData.username}
-              onChange={e => setFormData({...formData, username: e.target.value})}
-            />
           </div>
 
+          {/* EMAIL FIELD */}
           {isRegister && (
-            <div className="group relative">
-              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-yellow-500 transition-colors" size={18} />
-              <input 
-                type="email" 
-                placeholder="Email Address" 
-                required
-                className="w-full pl-12 pr-4 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 focus:ring-2 focus:ring-yellow-400 outline-none transition-all text-sm font-bold text-slate-900 dark:text-white"
-                value={formData.email}
-                onChange={e => setFormData({...formData, email: e.target.value})}
-              />
+            <div className="space-y-1">
+              <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">Email Address</label>
+              <div className="group relative">
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-yellow-500 transition-colors" size={18} />
+                <input 
+                  type="email" 
+                  placeholder="name@example.com" 
+                  className="w-full pl-12 pr-4 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 focus:ring-2 focus:ring-yellow-400 outline-none transition-all text-sm font-bold text-slate-900 dark:text-white"
+                  value={formData.email}
+                  onChange={e => setFormData({...formData, email: e.target.value})}
+                />
+              </div>
             </div>
           )}
 
-          <div className="group relative">
-            <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-yellow-500 transition-colors" size={18} />
-            <input 
-              type="password" 
-              placeholder="Password" 
-              required
-              className="w-full pl-12 pr-4 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 focus:ring-2 focus:ring-yellow-400 outline-none transition-all text-sm font-bold text-slate-900 dark:text-white"
-              value={formData.password}
-              onChange={e => setFormData({...formData, password: e.target.value})}
-            />
+          {/* PASSWORD FIELD */}
+          <div className="space-y-1">
+            <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-4">Password</label>
+            <div className="group relative">
+              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-yellow-500 transition-colors" size={18} />
+              <input 
+                type="password" 
+                placeholder="password" 
+                className="w-full pl-12 pr-4 py-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 focus:ring-2 focus:ring-yellow-400 outline-none transition-all text-sm font-bold text-slate-900 dark:text-white"
+                value={formData.password}
+                onChange={e => setFormData({...formData, password: e.target.value})}
+              />
+            </div>
           </div>
 
           <button 

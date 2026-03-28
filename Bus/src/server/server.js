@@ -47,7 +47,6 @@ pool.getConnection((err, connection) => {
   }
   console.log("✅ Connected to MySQL (bumble_bus_db)");
 
-  // In-update: Dinagdagan ng email field ang users table
   const createUsersTable = `
     CREATE TABLE IF NOT EXISTS users (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -120,14 +119,9 @@ app.post('/api/login', (req, res) => {
   });
 });
 
-// --- UPDATED HISTORY ENDPOINT ---
 app.get('/api/bookings/history', (req, res) => {
-  const { email } = req.query; // Ito yung 'identifier' na pinapasa ng frontend
-  
-  if (!email) return res.status(400).json({ error: "Identifier (Email/Username) is required" });
-
-  // FLEXIBLE QUERY: Hahanapin nito sa passenger_email OR passenger_name 
-  // para siguradong may lalabas kahit username lang ang mapasa.
+  const { email } = req.query;
+  if (!email) return res.status(400).json({ error: "Identifier required" });
   const sql = `
     SELECT b.id, b.booking_ref AS ref, b.origin AS \`from\`, b.destination AS \`to\`, 
            b.travel_date AS date, b.departure_time AS time, b.total_fare AS total, 
@@ -136,19 +130,13 @@ app.get('/api/bookings/history', (req, res) => {
     LEFT JOIN booked_seats bs ON b.booking_ref = bs.booking_ref
     WHERE b.passenger_email = ? OR b.passenger_name = ?
     GROUP BY b.id
-    ORDER BY b.created_at DESC
-  `;
-
+    ORDER BY b.created_at DESC`;
   pool.query(sql, [email, email], (err, results) => {
-    if (err) {
-      console.error("❌ History Fetch Error:", err);
-      return res.status(500).json({ error: err.message });
-    }
+    if (err) return res.status(500).json({ error: err.message });
     res.json(results);
   });
 });
 
-// Rest of your endpoints (bookings, taken, admin routes) remain the same...
 app.get('/api/bookings/taken', (req, res) => {
   const { busId, date } = req.query; 
   if (!busId || !date) return res.status(400).json({ error: "Missing parameters" });
@@ -182,9 +170,15 @@ app.post('/api/bookings', (req, res) => {
   });
 });
 
-// Admin Routes
+// --- ADMIN ROUTES ---
+
 app.get('/api/admin/bookings', (req, res) => {
-  const sql = `SELECT b.*, GROUP_CONCAT(bs.seat_number) AS seat_list FROM bookings b LEFT JOIN booked_seats bs ON b.booking_ref = bs.booking_ref GROUP BY b.id ORDER BY b.created_at DESC`;
+  const sql = `
+    SELECT b.*, GROUP_CONCAT(bs.seat_number) AS seat_list 
+    FROM bookings b 
+    LEFT JOIN booked_seats bs ON b.booking_ref = bs.booking_ref 
+    GROUP BY b.id 
+    ORDER BY b.created_at DESC`;
   pool.query(sql, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json(results);
@@ -194,11 +188,30 @@ app.get('/api/admin/bookings', (req, res) => {
 app.patch('/api/admin/bookings/:ref/status', (req, res) => {
   const { ref } = req.params;
   const { status } = req.body;
-  const sql = "UPDATE bookings SET status = ? WHERE booking_ref = ?";
-  pool.execute(sql, [status, ref], (err) => {
-    if (err) return res.status(500).json({ error: err.message });
-    io.emit('statusUpdate', { ref, status });
-    res.json({ success: true });
+
+  pool.getConnection((err, connection) => {
+    if (err) return res.status(500).json({ error: "DB Error" });
+    connection.beginTransaction(async (err) => {
+      if (err) { connection.release(); return res.status(500).json({ error: err.message }); }
+      try {
+        // Update status sa bookings table
+        await connection.promise().execute("UPDATE bookings SET status = ? WHERE booking_ref = ?", [status, ref]);
+
+        // Kung CANCELLED, burahin lang ang upuan para maging vacant
+        if (status === 'CANCELLED') {
+          await connection.promise().execute("DELETE FROM booked_seats WHERE booking_ref = ?", [ref]);
+        }
+
+        connection.commit((err) => {
+          if (err) throw err;
+          connection.release();
+          io.emit('statusUpdate', { ref, status });
+          res.json({ success: true });
+        });
+      } catch (error) {
+        connection.rollback(() => { connection.release(); res.status(500).json({ error: error.message }); });
+      }
+    });
   });
 });
 
@@ -211,12 +224,15 @@ app.delete('/api/admin/bookings/:ref', (req, res) => {
       try {
         await connection.promise().query('DELETE FROM booked_seats WHERE booking_ref = ?', [ref]);
         await connection.promise().query('DELETE FROM bookings WHERE booking_ref = ?', [ref]);
-        connection.commit(() => { 
-          connection.release(); 
+        connection.commit((err) => {
+          if (err) throw err;
+          connection.release();
           io.emit('bookingDeleted', { ref }); 
-          res.json({ success: true }); 
+          res.json({ success: true, message: "Booking permanently deleted." });
         });
-      } catch (error) { connection.rollback(() => { connection.release(); res.status(500).json({ error: error.message }); }); }
+      } catch (error) {
+        connection.rollback(() => { connection.release(); res.status(500).json({ error: error.message }); });
+      }
     });
   });
 });

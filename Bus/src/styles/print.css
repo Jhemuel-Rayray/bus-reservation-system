@@ -1,115 +1,132 @@
 @media print {
-  /* 1. Global Print Settings */
+  /* 1. Global Printer Override */
   :root {
     color-scheme: light !important;
   }
 
+  /* I-setup ang page size para sakto ang ticket */
   @page {
-    size: portrait;
-    margin: 1cm; /* Binigyan natin ng konting space sa gilid */
+    size: auto;
+    margin: 5mm; /* Maliit na margin para maximized ang space */
   }
 
-  html, body {
-    background: white !important;
-    color: #0f172a !important;
-    print-color-adjust: exact !important;
-    -webkit-print-color-adjust: exact !important;
-  }
-
-  /* 2. Isolate the Ticket Section */
-  /* Siguraduhin na ang ID sa TicketPreview wrapper mo ay 'print-section-wrapper' */
-  body * {
-    visibility: hidden !important;
-  }
-
-  #print-section-wrapper, 
-  #print-section-wrapper * {
-    visibility: visible !important;
-  }
-
-  #print-section-wrapper {
-    display: flex !important;
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 100% !important;
-    background-color: white !important;
-    justify-content: center !important;
-    padding-top: 20px;
-  }
-
-  /* 3. Force Light Theme Overrides (Para malinaw ang Full Name at Details) */
-  #print-section-wrapper {
-    background: white !important;
-    color: #0f172a !important;
-    border: none !important;
-  }
-
-  /* Tanggalin ang mga dark: classes background */
-  #print-section-wrapper [class*="dark:bg-"],
-  #print-section-wrapper .dark\:bg-slate-900,
-  #print-section-wrapper .dark\:bg-slate-950 {
-    background-color: #f8fafc !important; /* Light gray background for contrast */
-    color: #0f172a !important;
-  }
-
-  /* Siguraduhin na ang Full Name at Text ay Itim */
-  #print-section-wrapper span, 
-  #print-section-wrapper p, 
-  #print-section-wrapper h2 {
-    color: #0f172a !important;
-  }
-
-  /* 4. Branding & Stamp Colors (Crucial for the "PAID/UNPAID" badge) */
-  .bg-indigo-600, .bg-green-600, .bg-emerald-600 { 
-    background-color: #4f46e5 !important; 
-    color: white !important;
-    print-color-adjust: exact !important;
-    -webkit-print-color-adjust: exact !important;
-  }
-
-  /* Red Border for PENDING/UNPAID Stamp */
-  .border-red-500 {
-    border-color: #ef4444 !important;
-    color: #ef4444 !important;
-  }
-
-  /* Green Border for PAID Stamp */
-  .border-emerald-500 {
-    border-color: #10b981 !important;
-    color: #10b981 !important;
-  }
-
-  /* 5. Clean up Layout */
-  /* Alisin ang mga anino at animations na pwedeng mag-cause ng blur sa print */
-  * {
-    box-shadow: none !important;
-    text-shadow: none !important;
-    animation: none !important;
-    transition: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-  }
-
-  /* 6. Hide UI Elements (Buttons and Navigation) */
-  button, 
+  /* 2. Ghosting Prevention - Itago ang lahat maliban sa ticket */
+  #root > :not(.print\:block), 
   .no-print,
-  [class*="no-print"],
-  .bg-slate-50\/50, /* Itatago ang button container area */
-  nav,
-  .chevron-left,
-  .chevron-right {
+  button, 
+  nav, 
+  footer {
     display: none !important;
-    visibility: hidden !important;
-    height: 0 !important;
-    width: 0 !important;
-    padding: 0 !important;
-    margin: 0 !important;
   }
 
-  /* Siguraduhin na ang QR Code ay malinaw */
-  canvas, img {
-    display: block !important;
-    max-width: 100% !important;
+  /* 3. True White Background Reset */
+  html, 
+  body, 
+  #ticket-preview,
+  .dark #ticket-preview,
+  .dark body {
+    background-color: white !important;
+    background-image: none !important;
+    color: #0f172a !important; /* Slate-900 for better readability */
+    box-shadow: none !important;
+    border: 1px solid #e2e8f0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* 4. Color Intensity Fix (Banners & UI) */
+  /* Sinisiguro nito na kahit "Ink Saver" ang printer, lalabas ang kulay */
+  .print-bg-emerald,
+  .dark .bg-emerald-600 { 
+    background-color: #059669 !important; 
+    color: white !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  
+  .print-bg-blue,
+  .dark .bg-blue-600 { 
+    background-color: #2563eb !important; 
+    color: white !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* 5. Dark Mode "Reverse" Logic */
+  /* Dito natin pini-pilit ang dark mode elements na maging light para sa papel */
+  .dark .text-white, 
+  .dark .text-emerald-400,
+  .dark .text-slate-400,
+  .dark h2,
+  .dark p {
+    color: #0f172a !important; 
+  }
+
+  /* Gawing Light Grey ang mga background sections sa dark mode */
+  .dark .bg-slate-900, 
+  .dark .bg-slate-950, 
+  .dark .bg-slate-800,
+  .dark .bg-slate-900\/50,
+  .dark .bg-slate-50\/50 {
+    background-color: #f8fafc !important; 
+    border: 1px solid #f1f5f9 !important;
+  }
+
+  /* 6. Scan-Ready Barcode & QR */
+  .print\:bg-black,
+  .dark .bg-slate-900.dark\:bg-slate-200 {
+    background-color: black !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  
+  /* I-clear ang anumang CSS filters (invert/grayscale) na nilalagay ng dark mode apps */
+  canvas, svg, img {
+    filter: none !important; 
+    -webkit-filter: none !important;
+  }
+
+  /* 7. Layout Adjustments para sa Papel */
+  #ticket-preview {
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 500px !important;
+    border-radius: 2rem !important; /* Maintain rounded look but not too aggressive */
+  }
+
+  /* Bus Icon visibility fix */
+  .dark .bus-icon-print {
+    color: #64748b !important;
+
+    .seat-badge-print {
+    background-color: #f1f5f9 !important; /* Slate-100 */
+    color: #0f172a !important; /* Slate-900 text */
+    border: 1px solid #e2e8f0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Para sa Barcode lang dapat ang Solid Black */
+  .barcode-bar-print {
+    background-color: black !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  @media print {
+  .dark .text-white, 
+  .dark .text-slate-900,
+  .dark span,
+  .dark p,
+  .dark h2 { 
+    color: black !important; 
+  }
+  
+  /* Force Passenger Name specific */
+  .passenger-name-print {
+    color: black !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+}
   }
 }

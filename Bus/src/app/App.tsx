@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect } from "react";
-import { Bus, ChevronDown, ChevronUp, Sun, Moon, User as UserIcon, CreditCard, Smartphone, Wallet, CheckCircle2, ShieldCheck, Zap, Lock, Smartphone as OtpIcon, History, X, LogOut } from "lucide-react";
+import { Bus, ChevronDown, ChevronUp, Sun, Moon, User as UserIcon, CreditCard, Smartphone, Wallet, CheckCircle2, ShieldCheck, Zap, Lock, Smartphone as OtpIcon, History, X, LogOut, AlertCircle } from "lucide-react";
 import { io } from "socket.io-client"; 
 import { SeatMap, Seat } from "./components/SeatMap";
 import { LOCATIONS } from "./constants/locations";
@@ -41,12 +41,16 @@ export default function App() {
   const [isSaving, setIsSaving] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showHistory, setShowHistory] = useState(false); 
+  const [showToast, setShowToast] = useState(false);
   const [otp, setOtp] = useState("");
   const [bookingRef, setBookingRef] = useState(generateBookingRef);
   const [showForm, setShowForm] = useState(true);
   const [activeBus, setActiveBus] = useState(BUS_FLEET[1]); 
   const [paymentMethod, setPaymentMethod] = useState<"GCash" | "PayMaya" | "Card" | "Cash">("Cash");
   const [accountNumber, setAccountNumber] = useState(""); 
+  
+  const [travelDate, setTravelDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedTime, setSelectedTime] = useState(activeBus.timeSlots[0]);
 
   // --- Auth State ---
   const [currentUser, setCurrentUser] = useState<any>(() => {
@@ -61,12 +65,10 @@ export default function App() {
   });
 
   const [finalSelectedSeats, setFinalSelectedSeats] = useState<string[]>([]);
-  const TRAVEL_DATE = useMemo(() => new Date().toLocaleDateString("en-PH"), []);
-  const DEPARTURE_TIME = activeBus.startTime; 
 
   const handleDownload = useCallback(() => { window.print(); }, []);
 
-  // --- Reset Logic for Fresh Load ---
+  // --- Reset Logic ---   
   const resetUI = useCallback(() => {
     setSeats(generateSeats());
     setConfirmed(false);
@@ -74,10 +76,24 @@ export default function App() {
     setBookingRef(generateBookingRef());
     setPaymentMethod("Cash");
     setAccountNumber("");
+    setTravelDate(new Date().toISOString().split('T')[0]);
+    setSelectedTime(activeBus.timeSlots[0]);
     setPassengerInfo({
-      name: "", phone: "", email: "", from: "", to: "", type: "Regular", idNumber: ""
+      name: currentUser?.fullName || currentUser?.username || "", 
+      phone: "", 
+      email: currentUser?.email || "", 
+      from: "", 
+      to: "", 
+      type: "Regular", 
+      idNumber: ""
     });
-  }, []);
+  }, [activeBus.timeSlots, currentUser]);
+
+  // --- Cancel Logic ---
+  const handleCancelBooking = useCallback(() => {
+    resetUI();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [resetUI]);
 
   const handleLogout = () => {
     setCurrentUser(null);
@@ -87,7 +103,7 @@ export default function App() {
 
   const fetchTakenSeats = useCallback(async () => {
     try {
-      const response = await fetch(`http://localhost:5000/api/bookings/taken?busId=${activeBus.id}&date=${TRAVEL_DATE}`);
+      const response = await fetch(`http://localhost:5000/api/bookings/taken?busId=${activeBus.id}&date=${travelDate}`);
       if (response.ok) {
         const takenIds: string[] = await response.json();
         setSeats(prev => prev.map(s => ({
@@ -96,18 +112,18 @@ export default function App() {
         })));
       }
     } catch (err) { console.error("Sync failed."); }
-  }, [activeBus.id, TRAVEL_DATE]);
+  }, [activeBus.id, travelDate]);
 
   // --- Side Effects ---
   useEffect(() => {
     socket.on("connect", () => console.log("Connected to Server"));
     socket.on("newBookingConfirmed", (data: any) => {
-      if (data.busId === activeBus.id && data.date === TRAVEL_DATE) {
+      if (data.busId === activeBus.id && data.date === travelDate) {
         setSeats(prev => prev.map(s => data.seats.includes(s.id) ? { ...s, status: "taken" } : s));
       }
     });
     return () => { socket.off("newBookingConfirmed"); socket.off("connect"); };
-  }, [activeBus.id, TRAVEL_DATE]);
+  }, [activeBus.id, travelDate]);
 
   useEffect(() => {
     if (currentUser) {
@@ -165,7 +181,7 @@ export default function App() {
     const bookingData = {
       ref: bookingRef, name: passengerInfo.name, email: passengerInfo.email, phone: passengerInfo.phone,
       type: passengerInfo.type, id_number: passengerInfo.idNumber, from: passengerInfo.from, to: passengerInfo.to,
-      seats: currentSelectedIds, date: TRAVEL_DATE, time: DEPARTURE_TIME, total: (currentSelectedIds.length * currentPricePerSeat),
+      seats: currentSelectedIds, date: travelDate, time: selectedTime, total: (currentSelectedIds.length * currentPricePerSeat),
       payment_method: paymentMethod, account_number: paymentMethod === "Cash" ? "COUNTER-PAY" : accountNumber,
       status: paymentMethod === "Cash" ? "PENDING" : "PAID", busId: activeBus.id 
     };
@@ -177,6 +193,8 @@ export default function App() {
         socket.emit("newBooking", bookingData);
         setFinalSelectedSeats(currentSelectedIds);
         setConfirmed(true);
+        setShowToast(true); 
+        setTimeout(() => setShowToast(false), 5000); 
         setSeats(prev => prev.map(s => currentSelectedIds.includes(s.id) ? { ...s, status: "confirmed" } : s));
       }
     } catch (err) { alert("Server error."); }
@@ -193,7 +211,7 @@ export default function App() {
               <Bus size={32} className="text-yellow-400 dark:text-slate-950" />
             </div>
             <div className="flex-1">
-              <h1 className="text-4xl font-black tracking-tighter uppercase leading-none">Bumble Bus</h1>
+              <h1 className="text-4xl font-black tracking-tighter uppercase leading-none text-slate-900 dark:text-white">Bumble Bus</h1>
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.3em] mt-1">Passenger Terminal v2.0</p>
             </div>
             
@@ -203,7 +221,7 @@ export default function App() {
                   <div className="w-8 h-8 rounded-full bg-yellow-400 flex items-center justify-center text-slate-900 font-bold text-xs uppercase">
                     {currentUser.username[0]}
                   </div>
-                  <div className="hidden sm:block">
+                  <div className="hidden sm:block text-left">
                     <p className="text-[10px] font-black uppercase leading-tight">{currentUser.fullName || currentUser.username}</p>
                     <p className="text-[9px] text-slate-400 uppercase font-bold tracking-widest">{currentUser.role}</p>
                   </div>
@@ -233,12 +251,19 @@ export default function App() {
           ) : (
             <div className="flex gap-10 items-start flex-col lg:flex-row">
               <div className="flex flex-col gap-8 flex-1 min-w-0">
-                
                 <section className="relative rounded-[2.5rem] p-8 bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 shadow-xl">
                   <h2 className="text-xl font-black uppercase tracking-tight flex items-center gap-3 mb-8"><Zap size={20} className="text-yellow-400 fill-yellow-400" /> 1. Select Seat</h2>
                   <Legend />
                   <div className="flex justify-center py-8 bg-slate-50/50 dark:bg-slate-950/30 rounded-[2.5rem] border border-slate-100 dark:border-slate-800/50 mt-8">
-                    <SeatMap seats={seats} onSeatClick={handleSeatClick} onCheckout={handleCheckout} activeBusId={activeBus.id} capacity={activeBus.capacity} selectedDate={TRAVEL_DATE} />
+                    <SeatMap 
+                      seats={seats} 
+                      onSeatClick={handleSeatClick} 
+                      onCheckout={handleCheckout} 
+                      activeBusId={activeBus.id} 
+                      capacity={activeBus.capacity} 
+                      selectedDate={travelDate}
+                      selectedTime={selectedTime}
+                    />
                   </div>
                 </section>
 
@@ -246,48 +271,86 @@ export default function App() {
                   <>
                     <section id="travel-info-section" className="rounded-[2.5rem] overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 shadow-xl">
                       <button className="w-full px-8 py-7 flex items-center justify-between" onClick={() => setShowForm(!showForm)}>
-                        <div className="flex items-center gap-4">
-                           <div className="p-3 bg-slate-900 dark:bg-white rounded-2xl text-white dark:text-slate-900"><UserIcon size={20} /></div>
-                           <h2 className="text-lg font-black uppercase tracking-tight">2. Travel Information</h2>
+                        <div className="flex items-center gap-4 text-left">
+                            <div className="p-3 bg-slate-900 dark:bg-white rounded-2xl text-white dark:text-slate-900"><UserIcon size={20} /></div>
+                            <h2 className="text-lg font-black uppercase tracking-tight">2. Travel Information</h2>
                         </div>
                         {showForm ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
                       </button>
                       {showForm && <div className="px-8 pb-10 pt-2"><PassengerForm info={passengerInfo} onChange={setPassengerInfo} currentUser={currentUser} /></div>}
                     </section>
 
-                    <section className="rounded-[2.5rem] p-8 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 shadow-xl">
-                      <h2 className="text-lg font-black uppercase tracking-tight mb-8 flex items-center gap-3"><CreditCard className="text-yellow-500" /> 3. Payment Method</h2>
+                    <section className="rounded-[2.5rem] p-8 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 shadow-xl transition-all">
+                      <h2 className="text-lg font-black uppercase tracking-tight mb-8 flex items-center gap-3 text-left">
+                        <CreditCard className="text-yellow-500" /> 3. Payment Method
+                      </h2>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         {[
-                          { id: "Cash", icon: <Wallet size={24} />, label: "Counter" },
-                          { id: "GCash", icon: <Smartphone size={24} />, label: "GCash" },
-                          { id: "PayMaya", icon: <Smartphone size={24} />, label: "PayMaya" },
-                          { id: "Card", icon: <CreditCard size={24} />, label: "Debit/Credit" }
+                          { id: "Cash", icon: <Wallet size={24} />, label: "Counter", sub: "Pay at Terminal" },
+                          { id: "GCash", icon: <Smartphone size={24} />, label: "GCash", sub: "E-Wallet" },
+                          { id: "PayMaya", icon: <Smartphone size={24} />, label: "Maya", sub: "E-Wallet" },
+                          { id: "Card", icon: <CreditCard size={24} />, label: "Bank Card", sub: "Visa/Mastercard" }
                         ].map((method) => (
                           <button
                             key={method.id}
+                            type="button"
                             onClick={() => setPaymentMethod(method.id as any)}
-                            className={`p-6 rounded-[2rem] border-2 transition-all flex flex-col items-center gap-3 ${paymentMethod === method.id ? 'border-yellow-400 bg-yellow-400/5 dark:bg-yellow-400/10' : 'border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700'}`}
+                            className={`p-6 rounded-[2rem] border-2 transition-all flex flex-col items-center text-center gap-2 group ${
+                              paymentMethod === method.id 
+                                ? 'border-yellow-400 bg-yellow-400/5 dark:bg-yellow-400/10' 
+                                : 'border-slate-100 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
+                            }`}
                           >
-                            <div className={paymentMethod === method.id ? 'text-yellow-500' : 'text-slate-400'}>{method.icon}</div>
-                            <span className="text-[10px] font-black uppercase tracking-widest">{method.label}</span>
+                            <div className={`transition-transform group-hover:scale-110 ${paymentMethod === method.id ? 'text-yellow-500' : 'text-slate-400'}`}>
+                              {method.icon}
+                            </div>
+                            <div className="flex flex-col">
+                              <span className="text-[11px] font-black uppercase tracking-widest leading-none">{method.label}</span>
+                              <span className="text-[8px] font-bold text-slate-400 uppercase tracking-tighter mt-1">{method.sub}</span>
+                            </div>
                           </button>
                         ))}
                       </div>
                       
                       {paymentMethod !== "Cash" && (
-                        <div className="mt-8 animate-in fade-in slide-in-from-top-2">
-                          <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3 block">Account / Card Number</label>
-                          <div className="relative">
-                            <input 
-                              type="text" 
-                              className="w-full bg-slate-50 dark:bg-slate-950/50 border-2 border-slate-100 dark:border-slate-800 rounded-2xl p-4 pl-12 font-bold outline-none focus:border-yellow-400"
-                              placeholder={paymentMethod === "Card" ? "0000 0000 0000 0000" : "09XX XXX XXXX"}
-                              value={accountNumber}
-                              onChange={(e) => setAccountNumber(e.target.value)}
-                            />
-                            <ShieldCheck className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={20} />
+                        <div className="mt-8 pt-8 border-t border-dashed border-slate-100 dark:border-slate-800 animate-in fade-in slide-in-from-top-4 duration-500">
+                          <div className="flex flex-col gap-2 text-left">
+                            <label className="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-500 ml-2">
+                              {paymentMethod === "Card" ? "Debit or Credit Card Number" : `${paymentMethod} Registered Number`}
+                            </label>
+                            <div className="relative group">
+                              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-yellow-500 transition-colors">
+                                {paymentMethod === "Card" ? <CreditCard size={20} /> : <ShieldCheck size={20} />}
+                              </div>
+                              <input 
+                                type="text" 
+                                className="w-full bg-slate-50 dark:bg-slate-950/50 border-2 border-slate-100 dark:border-slate-800 rounded-2xl p-5 pl-12 font-black text-sm outline-none transition-all focus:border-yellow-400 focus:ring-4 focus:ring-yellow-400/5 dark:text-white"
+                                placeholder={paymentMethod === "Card" ? "0000 0000 0000 0000" : "e.g. 0917 123 4567"}
+                                value={accountNumber}
+                                onChange={(e) => setAccountNumber(e.target.value)}
+                              />
+                              <div className="absolute right-4 top-1/2 -translate-y-1/2">
+                                 {accountNumber.length >= 11 ? (
+                                   <CheckCircle2 size={18} className="text-emerald-500 animate-in zoom-in" />
+                                 ) : (
+                                   <AlertCircle size={18} className="text-slate-200" />
+                                 )}
+                              </div>
+                            </div>
+                            <p className="text-[9px] font-bold text-slate-400 uppercase italic ml-2">
+                              {paymentMethod === "Card" 
+                                ? "Your transaction is encrypted with 256-bit SSL security." 
+                                : `Please ensure your ${paymentMethod} account is active and verified.`}
+                            </p>
                           </div>
+                        </div>
+                      )}
+
+                      {paymentMethod === "Cash" && (
+                        <div className="mt-8 p-6 bg-slate-50 dark:bg-slate-950/50 rounded-2xl border-2 border-dashed border-slate-100 dark:border-slate-800 animate-in fade-in">
+                          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest text-center italic">
+                            Please proceed to the terminal counter to settle your payment within 30 minutes.
+                          </p>
                         </div>
                       )}
                     </section>
@@ -297,10 +360,29 @@ export default function App() {
 
               <aside className="w-full lg:w-[420px] flex-shrink-0 lg:sticky lg:top-8">
                 <TicketPreview
-                  selectedSeats={displaySeats} pricePerSeat={currentPricePerSeat} passengerInfo={passengerInfo} confirmed={confirmed} isSaving={isSaving}
-                  onConfirm={handleConfirmInitiation} onDownload={handleDownload} bookingRef={bookingRef} travelDate={TRAVEL_DATE} departureTime={DEPARTURE_TIME}
-                  paymentMethod={paymentMethod} activeBus={activeBus} currentUser={currentUser}
-                  onBusChange={(bus) => { if(!confirmed) { setActiveBus(bus); setSeats(generateSeats()); } }}
+                  selectedSeats={displaySeats} 
+                  pricePerSeat={currentPricePerSeat} 
+                  passengerInfo={passengerInfo} 
+                  confirmed={confirmed} 
+                  isSaving={isSaving}
+                  onConfirm={handleConfirmInitiation} 
+                  onDownload={handleDownload} 
+                  bookingRef={bookingRef} 
+                  travelDate={travelDate} 
+                  onDateChange={(date: string) => { if(!confirmed) setTravelDate(date); }} 
+                  selectedTime={selectedTime}
+                  onTimeChange={(time: string) => { if(!confirmed) setSelectedTime(time); }}
+                  paymentMethod={paymentMethod} 
+                  activeBus={activeBus} 
+                  currentUser={currentUser}
+                  onCancel={handleCancelBooking}
+                  onBusChange={(bus: typeof BUS_FLEET[0]) => { 
+                    if(!confirmed) { 
+                      setActiveBus(bus); 
+                      setSeats(generateSeats()); 
+                      setSelectedTime(bus.timeSlots[0]); 
+                    } 
+                  }}
                 />
               </aside>
             </div>
@@ -311,72 +393,87 @@ export default function App() {
       {/* Payment Modal */}
       {showPaymentModal && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-slate-950/80 backdrop-blur-sm">
-              <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 shadow-2xl border border-slate-200 dark:border-slate-800">
-                  <div className="flex justify-center mb-6">
-                      <div className="w-16 h-16 bg-yellow-400/10 rounded-full flex items-center justify-center text-yellow-500">
-                          {paymentMethod === "Card" ? <Lock size={32} /> : <OtpIcon size={32} />}
-                      </div>
-                  </div>
-                  <h2 className="text-xl font-black text-center uppercase tracking-tight mb-2">Verification</h2>
-                  <div className="space-y-4">
-                      <input type="password" maxLength={paymentMethod === "Card" ? 3 : 6} placeholder={paymentMethod === "Card" ? "CVV" : "0 0 0 0 0 0"} 
-                        className="w-full text-center text-2xl tracking-[0.5em] font-black p-4 rounded-2xl border-2 border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 focus:border-yellow-400 outline-none" 
-                        value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} />
-                      <button onClick={handleFinalBooking} disabled={otp.length < (paymentMethod === "Card" ? 3 : 6)} className="w-full bg-slate-950 dark:bg-yellow-400 text-white dark:text-slate-900 font-black py-4 rounded-2xl transition-all active:scale-95">CONFIRM PAYMENT</button>
-                      <button onClick={() => { setShowPaymentModal(false); setOtp(""); }} className="w-full text-[10px] font-bold text-slate-400 uppercase tracking-widest">Cancel</button>
-                  </div>
-              </div>
+            <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 shadow-2xl border border-slate-200 dark:border-slate-800 animate-in zoom-in duration-300">
+                <div className="flex justify-center mb-6">
+                    <div className="w-16 h-16 bg-yellow-400/10 rounded-full flex items-center justify-center text-yellow-500">
+                        {paymentMethod === "Card" ? <Lock size={32} /> : <OtpIcon size={32} />}
+                    </div>
+                </div>
+                <h2 className="text-xl font-black text-center uppercase tracking-tight mb-2 dark:text-white">Verification</h2>
+                <div className="space-y-4">
+                    <input type="password" maxLength={paymentMethod === "Card" ? 3 : 6} placeholder={paymentMethod === "Card" ? "CVV" : "0 0 0 0 0 0"} 
+                      className="w-full text-center text-2xl tracking-[0.5em] font-black p-4 rounded-2xl border-2 border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 focus:border-yellow-400 outline-none dark:text-white" 
+                      value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} />
+                    <button onClick={handleFinalBooking} disabled={otp.length < (paymentMethod === "Card" ? 3 : 6)} className="w-full bg-slate-950 dark:bg-yellow-400 text-white dark:text-slate-900 font-black py-4 rounded-2xl transition-all active:scale-95 disabled:opacity-50">CONFIRM PAYMENT</button>
+                    <button onClick={() => { setShowPaymentModal(false); setOtp(""); }} className="w-full text-[10px] font-bold text-slate-400 uppercase tracking-widest">Cancel</button>
+                </div>
+            </div>
           </div>
       )}
 
      {/* History Modal */}
-{showHistory && (
-  <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 md:p-10 bg-slate-950/90 backdrop-blur-md animate-in fade-in duration-300">
-    <div className="w-full max-w-4xl bg-white dark:bg-[#0b1424] rounded-[3rem] overflow-hidden relative shadow-[0_0_100px_rgba(0,0,0,0.5)] border border-slate-200 dark:border-slate-800 max-h-[90vh] flex flex-col scale-in-center">
-      
-      {/* Modal Header */}
-      <div className="p-6 md:p-10 border-b border-slate-100 dark:border-slate-800/50 flex justify-between items-center bg-slate-50/50 dark:bg-slate-950/30">
-        <div className="flex items-center gap-4">
-          <div className="p-4 bg-yellow-400 rounded-[1.5rem] text-slate-900 shadow-lg shadow-yellow-400/20">
-            <History size={28} strokeWidth={2.5} />
-          </div>
-          <div>
-            <h2 className="text-2xl md:text-3xl font-black uppercase tracking-tighter leading-none">Trip Archive</h2>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-2">Manage your past and upcoming travels</p>
+      {showHistory && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 md:p-10 bg-slate-950/90 backdrop-blur-md animate-in fade-in duration-300">
+          <div className="w-full max-w-4xl bg-white dark:bg-[#0b1424] rounded-[3rem] overflow-hidden relative shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] flex flex-col">
+            <div className="p-6 md:p-10 border-b border-slate-100 dark:border-slate-800/50 flex justify-between items-center bg-slate-50/50 dark:bg-slate-950/30">
+              <div className="flex items-center gap-4 text-left">
+                <div className="p-4 bg-yellow-400 rounded-[1.5rem] text-slate-900 shadow-lg shadow-yellow-400/20">
+                  <History size={28} strokeWidth={2.5} />
+                </div>
+                <div>
+                  <h2 className="text-2xl md:text-3xl font-black uppercase tracking-tighter leading-none dark:text-white">Trip Archive</h2>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-2">Manage your past and upcoming travels</p>
+                </div>
+              </div>
+              <button onClick={() => setShowHistory(false)} className="p-4 rounded-2xl hover:bg-red-500/10 text-slate-400 hover:text-red-500 transition-all">
+                <X size={24} />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 md:p-8 bg-[#fcfcfc] dark:bg-[#080f1d]">
+              <BookingHistory currentUser={currentUser} />
+            </div>
+            <div className="p-6 bg-slate-50 dark:bg-slate-950/50 border-t border-slate-100 dark:border-slate-800/50 flex justify-center">
+                <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">Bumble Bus • Secure Booking System</p>
+            </div>
           </div>
         </div>
-        <button 
-          onClick={() => setShowHistory(false)} 
-          className="p-4 rounded-2xl hover:bg-red-500/10 text-slate-400 hover:text-red-500 transition-all border border-transparent hover:border-red-500/20"
-        >
-          <X size={24} />
-        </button>
-      </div>
+      )}
 
-      {/* Modal Body - Scrolled Content */}
-      <div className="flex-1 overflow-y-auto p-4 md:p-8 custom-scrollbar bg-[#fcfcfc] dark:bg-[#080f1d]">
-        {/* Sinisiguro nito na nagre-remount ang component para mag-fetch ulit */}
-        <BookingHistory currentUser={currentUser} />
-      </div>
+      {/* SUCCESS TOAST */}
+      {showToast && (
+        <div className="fixed top-10 left-1/2 -translate-x-1/2 z-[200] animate-in fade-in slide-in-from-top-8 duration-500">
+          <div className="bg-slate-900/90 dark:bg-emerald-500/90 backdrop-blur-xl border border-white/20 px-8 py-5 rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.3)] flex items-center gap-5">
+            <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center text-white">
+              <CheckCircle2 size={28} className="animate-bounce" />
+            </div>
+            <div>
+              <h3 className="text-white font-black uppercase tracking-tighter text-lg leading-tight">Booking Confirmed!</h3>
+              <p className="text-white/70 text-[10px] font-bold uppercase tracking-widest">Reference: {bookingRef}</p>
+            </div>
+            <button onClick={() => setShowToast(false)} className="ml-4 text-white/40 hover:text-white transition-colors">
+              <X size={20} />
+            </button>
+          </div>
+        </div>
+      )}
 
-      {/* Modal Footer (Optional Decor) */}
-      <div className="p-6 bg-slate-50 dark:bg-slate-950/50 border-t border-slate-100 dark:border-slate-800/50 flex justify-center">
-         <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">Bumble Bus • Secure Booking System</p>
-      </div>
-      
-    </div>
-  </div>
-)}
-
-      {/* Print Section */}
+      {/* PRINT SECTION */}
       {confirmed && (
         <div id="print-section-wrapper" className="hidden print:block fixed inset-0 z-[99999] bg-white text-black">
           <div className="flex justify-center items-start pt-10 w-full bg-white min-h-screen">
-            <div className="w-[450px] bg-white p-4 relative border-2 border-slate-200 rounded-3xl overflow-hidden">
+            <div className="w-[450px]"> 
               <TicketPreview
-                selectedSeats={finalSelectedSeats} pricePerSeat={currentPricePerSeat} passengerInfo={passengerInfo} confirmed={true} isSaving={false}
-                onConfirm={() => {}} onDownload={() => {}} bookingRef={bookingRef} travelDate={TRAVEL_DATE} departureTime={DEPARTURE_TIME}
-                paymentMethod={paymentMethod} activeBus={activeBus} onBusChange={() => {}} currentUser={currentUser}
+                selectedSeats={finalSelectedSeats} 
+                pricePerSeat={currentPricePerSeat} 
+                passengerInfo={passengerInfo} 
+                confirmed={true} 
+                bookingRef={bookingRef} 
+                travelDate={travelDate} 
+                selectedTime={selectedTime}
+                paymentMethod={paymentMethod} 
+                activeBus={activeBus} 
+                currentUser={currentUser}
+                isPrintView={true} 
               />
             </div>
           </div>
